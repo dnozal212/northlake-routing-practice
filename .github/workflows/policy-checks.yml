@@ -1,0 +1,42 @@
+# Runs Northlake's routing policy checks on every pull request and every
+# push to main. The job fails if any check fails.
+name: Policy checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The checks only need to read the code.
+permissions:
+  contents: read
+
+jobs:
+  policy-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Install pytest
+        id: install
+        run: python -m pip install pytest==9.2.0
+
+      # The three checks below run even if an earlier one fails, so one run
+      # shows every problem. Any failure still fails the whole job.
+      - name: Unit tests (pytest)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python -m pytest -v
+
+      - name: Route origin validation (rov_validate.py)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python rov_validate.py
+
+      - name: Config lint (lint_configs.py)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python lint_configs.py
